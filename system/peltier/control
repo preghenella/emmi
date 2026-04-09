@@ -30,7 +30,6 @@ def aimtti_cmd(cmd):
     
 def update_current(current):
     aimtti_cmd(f'I1 {current}')
-    print(current)
 
 ### register signals
 
@@ -61,7 +60,7 @@ while True:
             line = line.strip()
             if line.startswith("#") or not line:
                 continue
-            setpoint, Imin, Imax, P, I, D = map(float, line.split())
+            setpoint, Imin, Imax, P, I, D, Tcorr = map(float, line.split())
 #            print(setpoint, Imin, Imax, P, I, D)
             pid.setpoint = setpoint
             pid.tunings = (P, I, D)
@@ -77,6 +76,9 @@ while True:
     with open('/run/emmi/peltier/temp', 'w') as f:
         f.write(f'{temp}\n')
 
+    curr = get_current()
+    temp = temp + Tcorr * curr
+    
     curr = pid(temp)
     if curr is None:
         time.sleep(1)
