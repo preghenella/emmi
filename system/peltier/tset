@@ -6,7 +6,12 @@ if [ $# -ne 1 ]; then
 fi
 tset=$1
 
-cat <<EOF > /emmi/system/peltier/control.conf
-# tset	Imin	Imax	P	I	D
-${tset}	0.01	1.5	-0.1 	-0.01	-0.1
-EOF
+if ! [[ "$tset" =~ ^-?[0-9]+$ ]]; then
+    echo "Error: '$tset' is not a valid integer"
+    exit 1
+fi
+
+echo " --- update peltier setpoint: ${tset} "
+tmp=$(mktemp)
+awk -v v="$tset" 'NR==1 {print; next} {$1=v; print}' /emmi/system/peltier/control.conf > "$tmp"
+mv "$tmp" /emmi/system/peltier/control.conf
