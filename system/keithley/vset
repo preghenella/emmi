@@ -6,4 +6,5 @@ if [ $# -ne 1 ]; then
 fi
 volt=$1
 
+echo " --- setting Keithley voltage: ${volt} "
 /emmi/system/keithley/cmd "SOURCE:VOLT:LEVEL ${volt}"

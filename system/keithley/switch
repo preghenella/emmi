@@ -12,5 +12,5 @@ case "$cmd" in
     *) echo " invalid command: ${cmd}"; exit 1 ;;
 esac
 
-echo " --- switching Keithley output ${stat} "
+echo " --- switching Keithley output: ${stat} "
 /emmi/system/keithley/cmd "OUTPUT ${stat}"
