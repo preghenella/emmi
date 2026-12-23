@@ -1,0 +1,16 @@
+#! /usr/bin/env bash
+
+EXAMPLE="SELECT * FROM emmi WHERE system = 'gude' AND device = '#device' AND time > now() - interval '7 day' LIMIT 10"
+
+DATABASE_NAME="EMMI"
+AUTH_TOKEN=${INFLUXDB3_AUTH_TOKEN}
+
+if [ $# -ne 1 ]; then
+    echo " usage: $0 [query] "
+    echo " ${EXAMPLE} "
+    exit 1
+fi
+QUERY="$1"
+
+influxdb3 query --database "$DATABASE_NAME" --token "$AUTH_TOKEN" "${QUERY}"
+
