@@ -1,0 +1,13 @@
+#! /usr/bin/env bash
+
+source /emmi/measure/common.sh
+
+_camera "exposure 150"
+_camera "arm"
+_camera "trigger"
+_camera "acquire 1"
+_camera "disarm"
+
+#/emmi/tools/display-image.py --input click.tif --output click.png
+
+#/emmi/tools/display-image.py --display --input /run/emmi/camera/stack.tif

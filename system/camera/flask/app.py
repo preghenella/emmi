@@ -4,7 +4,7 @@ from thorlabs_tsi_sdk.tl_camera import TLCameraSDK
 from thorlabs_tsi_sdk.tl_camera_enums import SENSOR_TYPE
 
 camera = None
-exposure_time_ms = 300
+exposure_time_ms = 1000
 
 from flask import Flask, jsonify, render_template
 from flask_cors import CORS

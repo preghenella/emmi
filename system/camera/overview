@@ -1,0 +1,59 @@
+#! /usr/bin/env bash
+set -euo pipefail
+
+source /emmi/measure/common.sh
+
+xposmm=$(seq 21.475 -2.4192  6.675)
+yposmm=$(seq 11.475 -1.3608  0.375)
+zposmm="19.683"
+
+main() {
+
+    _moving on
+
+    _home
+
+    ### autofocus on reference position
+    _movexy 19.8 9.7
+    _autofocus 
+
+    ### prepare camera
+    _camera "disarm"
+    _camera "exposure 100"
+    _camera "arm"
+    _camera "trigger"
+
+    ### light on
+    _light on 
+
+#    echo "#xmm ymm zmm" > positions.txt
+    for xmm in ${xposmm}; do
+	for ymm in ${yposmm}; do
+#	    for zmm in ${zposmm}; do
+		
+#		echo ${xmm} ${ymm} ${zmm} >> positions.txt
+#		_move ${xmm} ${ymm} ${zmm}
+		_movexy ${xmm} ${ymm}
+#		_acquire 1 light.x=${xmm}.y=${ymm}.z=${zmm}
+		_acquire 1 light.x=${xmm}.y=${ymm}
+		
+#	    done
+	done
+	yposmm=$(echo $yposmm | tac -s ' ')
+    done
+
+    ### light off and disarm
+    _light off
+    _camera "disarm"
+
+    ### prepare and post image
+    /emmi/tools/stitch_no_overlap.py --input . --output overview.tif
+    /emmi/tools/display-image.py --input overview.tif --output overview.png
+    /emmi/telegram/picture overview.png "overview"
+}
+
+rm -rf /tmp/overview
+mkdir -p /tmp/overview
+cd /tmp/overview
+main
+cd -

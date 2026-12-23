@@ -1,0 +1,87 @@
+#! /usr/bin/env bash
+set -euo pipefail
+
+source /emmi/measure/common.sh
+
+exposure="50"
+
+### focus scan
+cen="19.65"
+stp="0.01"
+min=$(bc -l <<< "${cen} - 20 * ${stp}")
+max=$(bc -l <<< "${cen} + 20 * ${stp}")
+zpos=$(seq ${min} ${stp} ${max} | sort -n)
+
+_splash() {
+    echo " --- EMMI autofocus scan "
+}
+
+_main() {
+
+    _camera "disarm"
+    _camera "exposure ${exposure}"
+    _camera "arm"
+    _camera "trigger"
+
+    _light on
+    
+    ### loop over z
+    echo "#z lap lape" > laplacian.txt	    
+    for z in ${zpos}; do
+	
+	### image tag
+	tag="z=${z}"
+	
+	### move to position
+	_movez ${z}
+	
+	### acquire image
+	_acquire 1 ${tag}
+	
+	### process image
+	read lap lape < <(/emmi/tools/laplacian.py --input "${tag}.tif") && \
+	    echo ${z} ${lap} ${lape} >> laplacian.txt && \
+	    /emmi/tools/display-image.py --input ${tag}.tif --output ${tag}.png # && \
+#	    rm ${tag}.tif &
+		
+    done
+    wait
+    
+    ### autofocus
+    focus=$(_autofocus)
+    echo ${focus} > focus.txt
+    
+    ### focus pic
+    _movez ${focus}
+    _acquire 1 focus
+    /emmi/tools/display-image.py --input focus.tif --output focus.png
+    /emmi/telegram/picture focus.png "autofocus"
+    
+    _light off
+    _camera "disarm"
+    
+    ### make GIF animation
+#    _animation "z=*.png" "autofocus.gif" && rm z=*.png
+
+    ### done
+    echo " --- all done, so long "
+}
+
+_autofocus() {    
+    local focus=$(/emmi/tools/autofocus.py laplacian.txt | grep "quadratic maximum" | awk '{print $6}')
+    /emmi/telegram/picture autofocus.png "autofocus"
+    echo ${focus}
+}
+
+_animation() {
+    local input=$1
+    local output=$2
+    echo " --- animating: ${output} "
+    convert -delay 10 -loop 0 ${input} \( ${input} -reverse \) -delete 0,-1 ${output}
+}
+
+rm -rf /tmp/autofocus
+mkdir -p /tmp/autofocus
+chgrp emmi /tmp/autofocus
+cd /tmp/autofocus
+_main

@@ -1,0 +1,244 @@
+#! /usr/bin/env python
+
+import os
+import socket
+import tifffile
+import numpy as np
+
+from thorlabs_tsi_sdk.tl_camera import TLCameraSDK
+from thorlabs_tsi_sdk.tl_camera_enums import SENSOR_TYPE
+
+def is_float(val):
+  try:
+    x = float(val)
+    return True
+  except ValueError:
+    return False
+
+def exposure(camera, cmd):
+  parts = cmd.split()
+  if len(parts) != 2:
+    return 'usage: exposure [ms]'
+  try:
+    ms = float(parts[1])
+  except ValueError:
+    return 'usage: exposure [ms]'
+  camera.image_poll_timeout_ms = max(1000, int(ms * 10)) # at least 10x exposure time and not less than 1 s
+  camera.exposure_time_us = int(ms * 1000.)
+  return f'set exposure: {ms} ms'
+  
+def arm(camera, cmd):
+  try:
+    camera.arm(2)  
+    return 'armed'
+  except:
+    return 'arm error'
+    
+def disarm(camera, cmd):
+  try:
+    camera.disarm()
+    return 'disarmed'
+  except:
+    return 'disarm error'
+
+def trigger(camera, cmd):
+  camera.issue_software_trigger()
+  return 'triggered'
+
+def acquire(camera, cmd):
+  parts = cmd.split()
+  if len(parts) != 2:
+    return 'usage: acquire [nframes]'
+  try:
+    nframes = int(parts[1])
+  except ValueError:
+    return 'usage: acquire [nframes]'
+  filename = f'/run/emmi/camera/stack.tif'
+
+  with tifffile.TiffWriter(filename) as tiff:
+    frames_counted = 0
+    while frames_counted < nframes:
+      frame = camera.get_pending_frame_or_null()
+      if frame is None:
+        return 'timeout'
+      #      camera.disarm()
+      #      raise TimeoutError("Timeout was reached while polling for a frame, program will now exit")
+      frames_counted += 1
+      print(f' --- acquired frame {frames_counted} / {nframes}')
+      image_data = frame.image_buffer
+      #    image_data = image_data.astype(np.float64)
+      tiff.write(data=image_data.astype(np.float32), compression=0)
+  return f'acquired {nframes} frames: {filename}'
+  
+commands = {
+  'exposure' : exposure,
+  'arm' : arm,
+  'disarm' : disarm,
+  'trigger' : trigger,
+  'acquire' : acquire
+};
+
+### open socket server and listen
+SOCK='/tmp/cernia-server.socket'
+if os.path.exists(SOCK):
+  os.remove(SOCK) 
+
+with TLCameraSDK() as sdk:
+  
+  cameras = sdk.discover_available_cameras()
+  if len(cameras) == 0:
+    print("Error: no cameras detected!")
+    exit(0)
+
+  with sdk.open_camera(cameras[0]) as camera:
+
+    print(' --- connected to camera ')
+    camera.frames_per_trigger_zero_for_unlimited = 0
+    camera.is_led_on = False
+    camera.image_poll_timeout_ms = 10000
+    camera.exposure_time_us = 10000000
+    
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+      s.bind(SOCK)
+      s.listen()
+      print(' --- server listening on UNIX socket:', SOCK)
+      while True:
+        try:
+          conn, addr = s.accept()
+          with conn:
+            print('Connected by', addr)
+            while True:
+              data = conn.recv(1024)
+              if not data:
+                break
+              command = data.decode().strip()
+              func = commands.get(command.split()[0])
+              if func:
+                data = func(camera, command)
+              else:
+                data = 'unknown command: ' + command
+              conn.sendall(data.encode())
+        except Exception as e:
+          print(e)
+          pass
+        
+'''
+
+try:
+    # if on Windows, use the provided setup script to add the DLLs folder to the PATH
+    from windows_setup import configure_path
+    configure_path()
+except ImportError:
+    configure_path = None
+
+import tifffile
+import argparse
+import numpy as np
+
+parser = argparse.ArgumentParser(description="CERNIA")
+parser.add_argument("--nframes", type=int, required=True, help="Number of frames to acquire")
+parser.add_argument("--exposure", type=float, required=True, help="Exposure in milliseconds")
+parser.add_argument("--prefix", type=str, required=True, help="Output file name prefix [.tif]")
+parser.add_argument("--average", action="store_true", help="Save average of frames")
+parser.add_argument("--no_stack", action="store_true", help="Do not save stack of frames")
+parser.add_argument("--pedestal", type=str, required=False, help="Load pedestal image")
+args = parser.parse_args()
+
+
+NUMBER_OF_IMAGES = args.nframes
+PREFIX = args.prefix
+STACK_FILENAME = PREFIX + '.stack.tif'
+AVERAGE_FILENAME = PREFIX + '.average.tif'
+AVERERR_FILENAME = PREFIX + '.avererr.tif'
+
+TAG_BITDEPTH = 32768
+TAG_EXPOSURE = 32769
+
+# delete image if it exists
+if os.path.exists(STACK_FILENAME):
+    os.remove(STACK_FILENAME)
+
+# load pedestal image
+pedestal_image = None
+if args.pedestal is not None:
+    print(f' --- pedestal image: {args.pedestal}')
+    with tifffile.TiffFile(args.pedestal) as tif:
+        pedestal_image = tif.asarray()
+    
+with TLCameraSDK() as sdk:
+    cameras = sdk.discover_available_cameras()
+    if len(cameras) == 0:
+        print("Error: no cameras detected!")
+
+    with sdk.open_camera(cameras[0]) as camera:
+        #  setup the camera for continuous acquisition
+        camera.frames_per_trigger_zero_for_unlimited = 0
+        camera.image_poll_timeout_ms = max(1000, int(args.exposure * 10)) # at least 10x exposure time and not less than 2 s
+        camera.arm(2)
+
+        ### set exposure time
+        camera.exposure_time_us = int(args.exposure * 1000.)
+
+        ### set LED off
+        camera.is_led_on = False
+        
+        # save these values to place in our custom TIFF tags later
+        bit_depth = camera.bit_depth
+        exposure = camera.exposure_time_us
+
+        # need to save the image width and height for color processing
+        image_width = camera.image_width_pixels
+        image_height = camera.image_height_pixels
+
+        # begin acquisition
+        camera.issue_software_trigger()
+        frames_counted = 0
+        H = None
+        E = None
+        while frames_counted < NUMBER_OF_IMAGES:
+            frame = camera.get_pending_frame_or_null()
+            if frame is None:
+                raise TimeoutError("Timeout was reached while polling for a frame, program will now exit")
+            frames_counted += 1
+            print(f' --- acquired frame {frames_counted} / {NUMBER_OF_IMAGES}')
+
+            image_data = frame.image_buffer
+            image_data = image_data.astype(np.float64)
+            if pedestal_image is not None:
+                image_data -= pedestal_image
+                
+            if args.average:
+                if H is None:
+                    H = image_data
+                    E = (image_data * image_data)
+                else:
+                    H += image_data
+                    E += (image_data * image_data)
+
+            if not args.no_stack:
+                with tifffile.TiffWriter(STACK_FILENAME, append=True) as tiff:
+                    tiff.write(data=image_data.astype(np.float32), # np.int16
+                               compression=0,
+                               extratags=[(TAG_BITDEPTH, 'I', 1, bit_depth, False),
+                                          (TAG_EXPOSURE, 'I', 1, exposure, False)]
+                               )
+
+        if args.average:
+            W = frames_counted
+            h = H / W
+            s = np.sqrt(E / W - (h * h))
+            e = s / np.sqrt(W)
+
+            h = h.astype(np.float32)
+            s = s.astype(np.float32)
+            e = e.astype(np.float32)
+            
+            with tifffile.TiffWriter(AVERAGE_FILENAME) as tiff:
+                tiff.write(data=h, dtype=np.float32)
+                tiff.write(data=e, dtype=np.float32)
+                tiff.write(data=s, dtype=np.float32)
+        
+        camera.disarm()
+
+
+'''
