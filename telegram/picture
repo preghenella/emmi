@@ -1,0 +1,24 @@
+#! /usr/bin/env bash
+
+TOKEN="8695327358:AAGIHi_xFqRQIMZawiRNhA3R5ESZKmZkdMI"
+CHAT="-1003706094601"
+THREAD="322"
+
+if [ $# -ne 2 ]; then
+    echo " usage: $0 [picture] [message] "
+    exit 1
+fi
+PIC=$1
+TEXT=$2
+
+if [ ! -f "$PIC" ]; then
+    echo " error: file '${PIC}' does not exist"
+    exit 1
+fi
+
+curl -X POST "https://api.telegram.org/bot${TOKEN}/sendPhoto" \
+  -F "chat_id=${CHAT}" \
+  -F "message_thread_id=${THREAD}" \
+  -F "photo=@${PIC}" \
+  -F "caption=${TEXT}" &> /dev/null 
+
