@@ -9,6 +9,7 @@ parser.add_argument('--input', type=str, required=True, help='Input TIF filename
 args = parser.parse_args()
 
 img = skimage.io.imread(args.input, as_gray=True)
+img = img[10:-10, 10:-10]
 lap = skimage.filters.laplace(img)
 
 var = lap.var()

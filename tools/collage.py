@@ -8,7 +8,7 @@ parser = argparse.ArgumentParser(description='Make a collage of images')
 parser.add_argument('--input', type=str, required=True, help='List of image filenames')
 parser.add_argument('--output', type=str, required=True, help='Output filename')
 parser.add_argument('--columns', type=int, required=True, help='Number of columns')
-parser.add_argument('--scale', type=float, default=0.5, required=False, help='Scaling factor')
+parser.add_argument('--scale', type=float, default=0.1, required=False, help='Scaling factor')
 parser.add_argument('--border', type=int, default=4, required=False, help='Border size in pixels')
 args = parser.parse_args()  
 
