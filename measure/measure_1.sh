@@ -2,7 +2,7 @@
 set -u
 
 DDIR="/home/eic/DATA/EMMI/actual"
-SDIR="/home/eic/CERNIA/devel"
+SDIR="/emmi/system/camera"
 
 ### defaults
 

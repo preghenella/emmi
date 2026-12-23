@@ -15,10 +15,10 @@ namespace qstat {
   TF1 *qtof(double norm, double mean, double sigma, double qR, double qL = 1., double min = -1000., double max = 1000.);
 }
 
-void ivscan_vbreak(std::vector<int> temps, float vmin = 48., float vmax = 55.);
+void ivscan_vbreak(std::string board, std::string channel, std::vector<int> temps, float vmin = 48., float vmax = 55.);
 
 void
-ivscan_vbreak(std::vector<int> temps, float vmin = 48., float vmax = 55.)
+ivscan_vbreak(std::string board, std::string channel, std::vector<int> temps, float vmin = 48., float vmax = 55.)
 {
 
   gStyle->SetOptFit();
@@ -28,8 +28,8 @@ ivscan_vbreak(std::vector<int> temps, float vmin = 48., float vmax = 55.)
   for (auto temp : temps) {
 
     auto tempK = int(temp + 273);
-    std::string fname_ivscan = "HAMA3_sn1_" + std::to_string(tempK) + "K_A1_zoom.ivscan.csv";
-    std::string fname_zero   = "HAMA3_sn1_" + std::to_string(tempK) + "K_A1.zero.csv";
+    std::string fname_ivscan = "HAMA3_sn" + board + "_" + std::to_string(tempK) + "K_" + channel + "_zoom.ivscan.csv";
+    std::string fname_zero   = "HAMA3_sn" + board + "_" + std::to_string(tempK) + "K_" + channel + ".zero.csv";
     
     auto gin = makeiv(fname_ivscan, fname_zero);
     auto gld = utils::derivate(utils::log(gin));
@@ -61,12 +61,12 @@ ivscan_vbreak(std::vector<int> temps, float vmin = 48., float vmax = 55.)
   utils::fstyle(fpol1, kBlack);
   TFitResultPtr fitr = gout->Fit(fpol1, "S");
   TMatrixDSym cov = fitr->GetCovarianceMatrix();
-  auto vbmin = fpol1->Eval(15.);
-  auto vbmax = fpol1->Eval(25.);
+  auto vbmin = fpol1->Eval(10.);
+  auto vbmax = fpol1->Eval(30.);
 
   auto c = new TCanvas("ivscan_vbreak", "ivscan_vbreak", 800, 800);
   c->SetMargin(0.15, 0.15, 0.15, 0.15);
-  auto h = c->DrawFrame(15., vbmin, 25., vbmax, ";temperature (#circC);breakdown voltage (V);");
+  auto h = c->DrawFrame(10., vbmin, 30., vbmax, ";temperature (#circC);breakdown voltage (V);");
   h->GetXaxis()->SetTitleOffset(1.5);
   h->GetYaxis()->SetTitleOffset(1.5);
   utils::gstyle(gout, kAzure-3);

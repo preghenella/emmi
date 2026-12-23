@@ -7,7 +7,7 @@ export MPLBACKEND=Agg
 
 board="HAMA3"
 nmeas=9
-hold=60
+hold=180
 
 if [ $# -ne 3 ]; then
     echo " usage: $0 [serial] [channel] [temps]"
@@ -18,10 +18,12 @@ channel=$2
 temps=$3
 
 ### execute this code at exit
-trap atexit EXIT
 atexit() {
     systemctl start emmi-keithley-server.service
 }
+trap atexit EXIT
+#trap 'exit 143' TERM
+#trap 'exit 130' INT
 
 main() {
 
@@ -33,14 +35,17 @@ main() {
     systemctl stop emmi-keithley-server.service
 
     ### loop over temperatures
+    echo "#temp curr" > peltier_current.txt
     for temp in ${temps}; do
 
 	### change peltier set point temperature
 	echo " --- temperature: ${temp} C " | tee -a peltier.log
 	date | tee -a peltier.log
-	/emmi/system/peltier/tset ${temp} | tee -a peltier.log
+	hold=300
+	/emmi/system/peltier/goto ${temp} | tee -a peltier.log
 	/emmi/system/peltier/wait ${hold} | tee -a peltier.log
-
+	echo "${temp} $(cat /run/emmi/peltier/curr)" >> peltier_current.txt
+	
 	### measure IV characteristics
 	echo " --- temperature: ${temp} C " | tee -a measure.log
 	date | tee -a measure.log
@@ -49,11 +54,16 @@ main() {
     done
 
     make_vbreak
+
+    ### completed
+    echotelegram " --- all done, so long "
+
 }
 
 make_vbreak() {
     cp /emmi/measure/ivscan/{makeiv,graphutils,ivscan_vbreak}.C .
-    root -b -q -l "ivscan_vbreak.C({$(echo $temps | tr " " ",")})"
+    root -b -q -l "ivscan_vbreak.C(\"${serial}\", \"${channel}\", {$(echo $temps | tr " " ",")})"
+    /emmi/telegram/picture ivscan_vbreak.png ${PWD}
 }
 
 measure() {
@@ -70,7 +80,6 @@ measure() {
 	--board $board \
 	--serial $serial \
 	--channel $channel
-#    telegram_picture.sh ${board}_sn${serial}_${tempK}K_${channel}.zero.png ${board}_sn${serial}_${tempK}K_${channel}.zero.png
     
     ### IV scan
     /emmi/measure/ivscan/ivscan \
@@ -80,7 +89,8 @@ measure() {
 	--board $board \
 	--serial $serial \
 	--channel $channel
-#    telegram_picture.sh ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png
+    /emmi/telegram/picture ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png \
+			   ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png
 
     ### IV scan - zoomed breakdown
     /emmi/measure/ivscan/ivscan \
@@ -93,7 +103,8 @@ measure() {
 	--channel $channel \
 	--vbelow 2 \
 	--vabove 2
-#    telegram_picture.sh ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png ${board}_sn${serial}_${tempK}K_${channel}.ivscan.png
+    /emmi/telegram/picture ${board}_sn${serial}_${tempK}K_${channel}_zoom.ivscan.png \
+			   ${board}_sn${serial}_${tempK}K_${channel}_zoom.ivscan.png
 
 }
 
@@ -116,16 +127,28 @@ SOUR:VOLT:READ:BACK OFF
 SOUR:VOLT:DEL:AUTO ON
 #SOUR:VOLT:RANG:AUTO ON
 SOUR:VOLT:RANG 200
-SOUR:VOLT:ILIM 25.e-6
+SOUR:VOLT:ILIM 250.e-6
 EOF
 }
 
-run="$(date +%Y%m%d-%H%M%S)-${board}-sn${serial}-${channel}"
-dir="${HOME}/DATA/EMMI/ivscan/${run}"
+RUNNAME="$(date +%Y%m%d-%H%M%S)"
+dir="${HOME}/DATA/EMMI/ivscan/${RUNNAME}"
 mkdir -p ${dir}
 cd ${dir}
-    
-{ time -p main | tee run-ivscan.log; } 2>&1
+
+echotelegram() {
+    local msg="$*"
+    printf '%s\n' "$msg"
+    /emmi/telegram/message "$msg"
+}
+
+echotelegram " --- starting new IV scan: ${RUNNAME} "
+echotelegram " --- serial=${serial} channel=${channel} "
+echotelegram " --- running from ${PWD} "
+
+touch /tmp/EMMI.running
+(time -p main) 2>&1 | tee run-ivscan.log
+rm /tmp/EMMI.running
 
 cd -
 

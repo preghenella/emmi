@@ -234,7 +234,7 @@ def plot_measurements(measurements, xkey, ykey, ax, invertX = False, invertY = F
     plt.draw()
     plt.pause(0.1)
 
-def source_measure_config(Vscan, Ilim = 25.e-6, reverse = False, Vsmart = None, Naver = 4, verbose = False):
+def source_measure_config(Vscan, Ilim = 250.e-6, reverse = False, Vsmart = None, Naver = 4, verbose = False):
     print('--- configuring the source and measure list: Vsmart = {Vsmart}, Naver = {Naver}'.format(Vsmart = Vsmart, Naver = Naver))
     
     send('SOUR:CONF:LIST:CRE \"SOURCE_CONFIG\"')
