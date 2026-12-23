@@ -31,11 +31,20 @@ def aimtti_cmd(cmd):
 def update_current(current):
     aimtti_cmd(f'I1 {current}')
 
+current_values = []
+current_window = 10
+def rolling_current(curr):
+    if curr is not None:
+        current_values.append(curr)
+    if len(current_values) > current_window:
+        current_values.pop(0)
+    return sum(current_values) / len(current_values)
+    
 ### register signals
 
 def signal_handler(signum, frame):
     print(f"Received signal {signum}, shutting down...")
-    aimtti_cmd('OP1 0;I1 0.01')
+    aimtti_cmd('OP1 0;I1 0.000')
     exit(0)
 
 signal.signal(signal.SIGTERM, signal_handler)
@@ -49,7 +58,11 @@ pid.output_limits = (0.01, 1.)
 pid.sample_time = 3.
 pid.auto_mode = False
 
-pid.set_auto_mode(True, last_output = get_current())
+curr = get_current()
+with open('/run/emmi/peltier/curr', 'w') as f:
+    f.write(f'{curr}\n')
+
+pid.set_auto_mode(False, last_output = curr)
 
 while True:
 
@@ -60,25 +73,34 @@ while True:
             line = line.strip()
             if line.startswith("#") or not line:
                 continue
-            setpoint, Imin, Imax, P, I, D, Tcorr = map(float, line.split())
-#            print(setpoint, Imin, Imax, P, I, D)
+            mode, *values = line.split()
+            setpoint, Imin, Imax, P, I, D, Tcorr_coeff, Tcorr_power = map(float, values)
+
             pid.setpoint = setpoint
             pid.tunings = (P, I, D)
             pid.output_limits = (Imin, Imax)
+
+            auto_mode = mode.strip().lower() == 'on'
+            if pid.auto_mode != auto_mode:
+                curr = get_current()
+                pid.set_auto_mode(auto_mode, last_output = curr)
+#            print(setpoint, Imin, Imax, P, I, D)
             
     with open('/run/emmi/peltier/tset', 'w') as f:
         f.write(f'{pid.setpoint}\n')
+    with open('/run/emmi/peltier/auto', 'w') as f:
+        f.write(f'{pid.auto_mode}\n')
 
     temp = get_temperature()
     if temp is None:
         time.sleep(1)
         continue
+
+    delta_temp = Tcorr_coeff * ( rolling_current(curr) ** Tcorr_power )
+    temp = temp + delta_temp
     with open('/run/emmi/peltier/temp', 'w') as f:
         f.write(f'{temp}\n')
 
-    curr = get_current()
-    temp = temp + Tcorr * curr
-    
     curr = pid(temp)
     if curr is None:
         time.sleep(1)

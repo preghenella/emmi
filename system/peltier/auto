@@ -1,0 +1,20 @@
+#! /usr/bin/env bash
+
+if [ $# -ne 1 ]; then
+    echo " usage: $0 [on/off] "
+    exit 1
+fi
+mode=$1
+
+# Check valid mode: on/off (any case)
+if ! [[ "$mode" =~ ^([Oo][Nn]|[Oo][Ff][Ff])$ ]]; then
+    echo "Error: '$mode' is not valid (use on/off)"
+    exit 1
+fi
+
+echo " --- update peltier auto mode: ${mode} "
+
+tmp=$(mktemp)
+awk -v v="$mode" 'NR==1 {print; next} {$1=v; print}' /emmi/system/peltier/control.conf | column -t > ${tmp}
+cat ${tmp} > /emmi/system/peltier/control.conf
+rm ${tmp}

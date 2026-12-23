@@ -1,0 +1,38 @@
+#! /usr/bin/env bash
+
+if [ $# -ne 1 ]; then
+    echo " usage: $0 [celsius] "
+    exit 1
+fi
+goto=$1
+
+# 1. Check valid number (integer or float, positive/negative)
+if ! [[ "$goto" =~ ^-?([0-9]+([.][0-9]*)?|[.][0-9]+)$ ]]; then
+    echo "Error: '$goto' is not a valid number"
+    exit 1
+fi
+
+# 2. Truncate to first decimal (no rounding)
+goto=$(awk -v x="$goto" 'BEGIN { printf "%.1f", int(x*10)/10 }')
+
+echo " --- peltier goto setpoint: ${goto} "
+
+tset=$(cat /run/emmi/peltier/tset)
+
+step=0.1
+hold=3
+while awk "BEGIN {exit !($tset != $goto)}"; do
+
+    if awk "BEGIN {exit !($tset < $goto)}"; then
+        tset=$(awk -v x="$tset" -v s="$step" 'BEGIN {printf "%.1f", x+s}')
+    else
+        tset=$(awk -v x="$tset" -v s="$step" 'BEGIN {printf "%.1f", x-s}')
+    fi
+
+    /emmi/system/peltier/tset ${tset}
+    sleep 30s
+#    /emmi/system/peltier/wait ${hold}
+done
+
+#/emmi/system/peltier/tset ${goto}
+#/emmi/system/peltier/wait ${hold}

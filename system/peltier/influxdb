@@ -2,11 +2,19 @@
 
 while true; do
 
+    auto=$(cat /run/emmi/peltier/auto)
     tset=$(cat /run/emmi/peltier/tset)
     temp=$(cat /run/emmi/peltier/temp)
     curr=$(cat /run/emmi/peltier/curr)
+
+    if [[ "$auto" == "True" ]]; then
+	auto=1
+    else
+	auto=0
+    fi
     
     data=""
+    data+="emmi,system=peltier,name=automode value=${auto}"$'\n'
     data+="emmi,system=peltier,name=setpoint value=${tset}"$'\n'
     data+="emmi,system=peltier,name=temperature value=${temp}"$'\n'
     data+="emmi,system=peltier,name=current value=${curr}"$'\n'

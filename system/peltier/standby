@@ -1,0 +1,4 @@
+#! /usr/bin/env bash
+
+/emmi/system/peltier/auto off
+sleep 5

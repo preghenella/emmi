@@ -1,0 +1,89 @@
+#! /usr/bin/env bash
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+    echo " usage: $0 [hold_seconds] "
+    exit 1
+fi
+hold=$1
+dt=3
+
+tolerance=0.05        # C
+window=10             # last 10 samples
+min_good=8            # at least 8/10 samples must be within tolerance
+stable=0
+
+diffs=()
+
+while true; do
+    temp=$(cat /run/emmi/peltier/temp)
+    tset=$(cat /run/emmi/peltier/tset)
+
+    diff=$(echo "$temp - $tset" | bc -l)
+    diff=$(echo "if ($diff < 0) -($diff) else $diff" | bc -l)
+
+    # append current diff to array
+    diffs+=("$diff")
+
+    # keep only last $window samples
+    if [ "${#diffs[@]}" -gt "$window" ]; then
+        diffs=("${diffs[@]:1}")
+    fi
+
+    # count how many samples in the window are within tolerance
+    good=0
+    for d in "${diffs[@]}"; do
+        if (( $(echo "$d < $tolerance" | bc -l) )); then
+            good=$((good + 1))
+        fi
+    done
+
+    # stable only if enough recent samples are good
+    if [ "${#diffs[@]}" -eq "$window" ] && [ "$good" -ge "$min_good" ]; then
+        stable=$((stable + dt))
+    else
+        stable=0
+    fi
+
+    echo " temp=${temp} | tset=${tset} | diff=${diff} | good=${good}/${#diffs[@]} | stable=${stable}/${hold}s "
+
+    if [ "$stable" -ge "$hold" ]; then
+        break
+    fi
+
+    sleep "$dt"
+done
+
+exit 0
+
+if [ $# -ne 1 ]; then
+    echo " usage: $0 [hold] "
+    exit 1
+fi
+hold=$1
+dt=1
+stable=0
+
+while true; do
+    temp=$(cat /run/emmi/peltier/temp)
+    tset=$(cat /run/emmi/peltier/tset)
+    diff=$(echo "$temp - $tset" | bc -l)
+    diff=$(echo "if ($diff < 0) -($diff) else $diff" | bc -l)
+    
+    echo " temp=${temp} | tset=${tset} | diff=${diff} | stable=${stable} "
+
+    # check if diff < 0.1
+    if (( $(echo "${diff} < 0.1" | bc -l) )); then
+	stable=$(echo "${stable} + ${dt}" | bc)
+    else
+	stable=0
+    fi
+    
+    # exit condition: stable for at least $hold seconds
+    if (( $(echo "${stable} >= ${hold}" | bc -l) )); then
+	break
+    fi
+
+    sleep "$dt"
+    
+done

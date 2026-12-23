@@ -1,0 +1,6 @@
+#! /usr/bin/env bash
+
+temp=$(cat /run/emmi/peltier/temp)
+/emmi/system/peltier/tset ${temp}
+/emmi/system/peltier/auto on
+sleep 5

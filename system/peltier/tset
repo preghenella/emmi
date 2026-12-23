@@ -6,12 +6,20 @@ if [ $# -ne 1 ]; then
 fi
 tset=$1
 
-if ! [[ "$tset" =~ ^-?[0-9]+$ ]]; then
-    echo "Error: '$tset' is not a valid integer"
+# 1. Check valid number (integer or float, positive/negative)
+if ! [[ "$tset" =~ ^-?([0-9]+([.][0-9]*)?|[.][0-9]+)$ ]]; then
+    echo "Error: '$tset' is not a valid number"
     exit 1
 fi
 
+# 2. Truncate to first decimal (no rounding)
+tset=$(awk -v x="$tset" 'BEGIN { printf "%.1f", int(x*10)/10 }')
+
 echo " --- update peltier setpoint: ${tset} "
+
 tmp=$(mktemp)
-awk -v v="$tset" 'NR==1 {print; next} {$1=v; print}' /emmi/system/peltier/control.conf > "$tmp"
-mv "$tmp" /emmi/system/peltier/control.conf
+awk -v v="$tset" 'NR==1 {print; next} {$2=v; print}' /emmi/system/peltier/control.conf | column -t > ${tmp}
+cat ${tmp} > /emmi/system/peltier/control.conf
+rm ${tmp}
+
+sleep 1
