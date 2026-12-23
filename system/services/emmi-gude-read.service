@@ -2,8 +2,8 @@
 Description=EMMI GUDE Read Service
 PartOf=emmi.target
 
-#Wants=emmi-gude-influxdb.service
-#Before=emmi-gude-influxdb.service
+Wants=emmi-gude-influxdb.service
+Before=emmi-gude-influxdb.service
 
 [Service]
 Type=simple

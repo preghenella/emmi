@@ -1,4 +1,6 @@
 emmi.target
+emmi-camera-server.service
+emmi-camera-webmonitor.service
 emmi-peltier-control.service
 emmi-peltier-influxdb.service
 emmi-lm73-read.service

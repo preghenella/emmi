@@ -8,8 +8,8 @@ After=emmi-aimtti-read.service
 BindsTo=emmi-lm73-read.service
 After=emmi-lm73-read.service
 
-Requires=influxdb3-core.service
-After=influxdb3-core.service
+Wants=emmi-peltier-influxdb.service
+Before=emmi-peltier-influxdb.service
 
 [Service]
 Type=simple

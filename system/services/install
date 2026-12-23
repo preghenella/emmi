@@ -6,6 +6,7 @@ install -m 644 /emmi/system/services/*.service /etc/systemd/system/.
 systemctl daemon-reload
 
 systemctl enable emmi.target
+systemctl enable emmi-camera-server.service
 systemctl enable emmi-peltier-control.service
 systemctl enable emmi-lm73-read.service
 systemctl enable emmi-gude-read.service

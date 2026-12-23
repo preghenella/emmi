@@ -1,0 +1,21 @@
+[Unit]
+Description=EMMI Camera Server Service
+PartOf=emmi.target
+
+Wants=emmi-camera-webmonitor.service
+Before=emmi-camera-webmonitor.service
+
+[Service]
+Type=simple
+User=emmisvc
+Group=emmi
+SupplementaryGroups=emmisvc
+RuntimeDirectory=emmi/camera
+RuntimeDirectoryMode=0775
+UMask=0007
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/emmi/system/camera/server
+Restart=on-failure
+
+[Install]
+WantedBy=emmi.target

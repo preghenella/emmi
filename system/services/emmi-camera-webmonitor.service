@@ -1,0 +1,19 @@
+[Unit]
+Description=EMMI Camera WebMonitor Service
+PartOf=emmi.target
+
+BindsTo=emmi-camera-server.service
+After=emmi-camera-server.service
+
+[Service]
+Type=simple
+User=emmisvc
+Group=emmi
+SupplementaryGroups=emmisvc
+UMask=0007
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/emmi/system/camera/webmonitor
+Restart=on-failure
+
+[Install]
+WantedBy=emmi.target

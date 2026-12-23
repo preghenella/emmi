@@ -2,6 +2,9 @@
 Description=EMMI Keithley Server Service
 PartOf=emmi.target
 
+Wants=emmi-keithley-read.service
+Before=emmi-keithley-read.service
+
 [Service]
 Type=simple
 User=emmisvc

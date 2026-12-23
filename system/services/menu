@@ -24,7 +24,7 @@ for i in "${!actions[@]}"; do
     actions_menu+=("$((i + 1))" "${actions[i]}")
 done
 
-selected_number=$(dialog --keep-tite --menu "EMMI services menu" 19 70 10 "${services_menu[@]}" 2>&1 >/dev/tty)
+selected_number=$(dialog --keep-tite --menu "EMMI services menu" 23 70 10 "${services_menu[@]}" 2>&1 >/dev/tty)
 [ $? -ne 0 ] && exit 0
 selected_unit="${services[$((selected_number - 1))]}"
 
