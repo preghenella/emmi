@@ -14,7 +14,7 @@ axis=$1
 axisn=${axism[${axis}]}
 
 while /emmi/system/moving/mcm301_cmd.py --cmd "get ${axisn}" | grep "moving"; do
-    sleep 0.5
+    sleep 0.1
 done &> /dev/null
 
 
